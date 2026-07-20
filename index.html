@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sprung // Unsprung — Suspension Mass Calculator | PMR</title>
+<meta name="description" content="A mountain bike sprung vs. unsprung weight calculator. Swap parts, adjust fork/shock/frame splits, and see the balance shift in real time.">
+<style>
+  /* ============================================================
+     THEME TOKENS
+     Three complete palettes. Everything else references these
+     custom properties, so switching data-theme on <body> is the
+     only thing a theme swap has to do.
+     ============================================================ */
+  body[data-theme="coil"]{
+    --bg:#14161a; --surface:#1b1e23; --surface-2:#22262c; --surface-3:#282c33;
+    --border:#2f333b; --border-soft:#24272e;
+    --text:#ecece4; --text-dim:#9096a1; --text-faint:#5c626d;
+    --unsprung:#ff5a36; --unsprung-soft:rgba(255,90,54,.14); --unsprung-strong:#ff7a5c;
+    --sprung:#3fa9f5; --sprung-soft:rgba(63,169,245,.14); --sprung-strong:#6cc0ff;
+    --accent:#d4af6a; --accent-soft:rgba(212,175,106,.14);
+    --good:#5fbf7a; --shadow: 0 12px 32px rgba(0,0,0,.35);
+  }
+  body[data-theme="rust"]{
+    --bg:#1c1712; --surface:#251e17; --surface-2:#2d251c; --surface-3:#362c21;
+    --border:#413524; --border-soft:#30271c;
+    --text:#f3eadd; --text-dim:#b6a58e; --text-faint:#7a6c58;
+    --unsprung:#e0793c; --unsprung-soft:rgba(224,121,60,.16); --unsprung-strong:#f2965c;
+    --sprung:#6fa88c; --sprung-soft:rgba(111,168,140,.16); --sprung-strong:#8fc4a8;
+    --accent:#c9a961; --accent-soft:rgba(201,169,97,.16);
+    --good:#8fc47a; --shadow: 0 12px 32px rgba(0,0,0,.4);
+  }
+  body[data-theme="signal"]{
+    --bg:#f5f6f8; --surface:#ffffff; --surface-2:#eef0f3; --surface-3:#e4e7ec;
+    --border:#dbdfe5; --border-soft:#e8eaee;
+    --text:#14171c; --text-dim:#565d6b; --text-faint:#8a909c;
+    --unsprung:#cf3d29; --unsprung-soft:rgba(207,61,41,.09); --unsprung-strong:#a8301f;
+    --sprung:#1c68b8; --sprung-soft:rgba(28,104,184,.09); --sprung-strong:#154e8a;
+    --accent:#a3781a; --accent-soft:rgba(163,120,26,.10);
+    --good:#2f8f4e; --shadow: 0 8px 24px rgba(20,23,28,.10);
+  }
+
+  /* ============================================================
+     BASE
+     ============================================================ */
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;
+    transition:background .25s ease, color .25s ease;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important;}
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Consolas,monospace;}
+  a{color:inherit;}
+  button{font-family:inherit; cursor:pointer;}
+  input,select{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+  .wrap{max-width:1180px; margin:0 auto; padding:0 20px 80px;}
+
+  /* ============================================================
+     HEADER
+     ============================================================ */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:16px 20px; border-bottom:1px solid var(--border-soft);
+    flex-wrap:wrap;
+  }
+  .brand{
+    display:flex; align-items:center; gap:8px; text-decoration:none;
+    font-size:12px; font-weight:700; letter-spacing:.08em; color:var(--text-dim);
+    white-space:nowrap;
+  }
+  .brand:hover{color:var(--accent);}
+  .brand-arrow{font-size:14px;}
+  .topbar-controls{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+
+  .theme-switch{display:flex; gap:6px; padding:4px; background:var(--surface); border:1px solid var(--border); border-radius:20px;}
+  .theme-dot{
+    width:22px; height:22px; border-radius:50%; border:2px solid transparent; padding:0;
+    background:linear-gradient(135deg,var(--dot-a),var(--dot-b));
+  }
+  .theme-dot[data-theme="coil"]{--dot-a:#ff5a36; --dot-b:#3fa9f5;}
+  .theme-dot[data-theme="rust"]{--dot-a:#e0793c; --dot-b:#6fa88c;}
+  .theme-dot[data-theme="signal"]{--dot-a:#cf3d29; --dot-b:#1c68b8;}
+  .theme-dot.active{border-color:var(--text);}
+
+  .unit-switch{display:flex; background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:3px;}
+  .unit-switch button{
+    background:none; border:none; color:var(--text-dim); font-size:11px; font-weight:700;
+    letter-spacing:.06em; padding:6px 12px; border-radius:16px;
+  }
+  .unit-switch button.active{background:var(--accent-soft); color:var(--accent);}
+
+  /* ============================================================
+     HERO
+     ============================================================ */
+  .hero{padding:44px 20px 24px; text-align:left;}
+  .hero h1{
+    margin:0 0 10px; font-size:clamp(34px,6vw,54px); font-weight:800; letter-spacing:-.02em; line-height:1;
+  }
+  .hero .slash{color:var(--text-faint); padding:0 6px; font-weight:400;}
+  .hero p{margin:0; max-width:640px; color:var(--text-dim); font-size:15px;}
+
+  /* ============================================================
+     PRESET TABS + META BAR
+     ============================================================ */
+  .preset-tabs{display:flex; gap:8px; padding:20px 20px 0; flex-wrap:wrap;}
+  .preset-tabs button{
+    background:var(--surface); border:1px solid var(--border); color:var(--text-dim);
+    padding:10px 18px; border-radius:10px; font-size:13px; font-weight:800; letter-spacing:.05em;
+  }
+  .preset-tabs button.active{background:var(--text); color:var(--bg); border-color:var(--text);}
+  .preset-tabs button:hover:not(.active){border-color:var(--accent); color:var(--text);}
+
+  .meta-bar{
+    margin:14px 20px 0; padding:16px 18px; background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  }
+  .meta-left{display:flex; flex-direction:column; gap:2px;}
+  .meta-name{font-weight:800; font-size:15px;}
+  .meta-sub{font-size:12px; color:var(--text-dim);}
+  .meta-right{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .reset-btn{
+    background:none; border:1px solid var(--border); color:var(--text-dim); padding:8px 14px;
+    border-radius:8px; font-size:12px; font-weight:700;
+  }
+  .reset-btn:hover{border-color:var(--unsprung); color:var(--unsprung);}
+  .rider-toggle{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-dim);}
+  .rider-toggle input[type="checkbox"]{width:16px; height:16px; accent-color:var(--accent);}
+  #riderInputWrap{display:none; align-items:center; gap:6px;}
+  #riderInputWrap input{
+    width:64px; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    border-radius:6px; padding:6px 8px; font-size:12px;
+  }
+
+  .helper-note{margin:10px 20px 0; font-size:12px; color:var(--text-faint); max-width:760px;}
+
+  /* ============================================================
+     LAYOUT
+     ============================================================ */
+  .layout{display:grid; grid-template-columns:1fr; gap:22px; padding:20px;}
+  @media (min-width:920px){
+    .layout{grid-template-columns:1fr 380px; align-items:start;}
+    .summary-panel{order:2; position:sticky; top:16px;}
+    .parts-list{order:1;}
+  }
+
+  /* ---------------- Summary panel ---------------- */
+  .summary-panel{display:flex; flex-direction:column; gap:14px;}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; box-shadow:var(--shadow);}
+  .card h3{margin:0 0 12px; font-size:11px; letter-spacing:.1em; color:var(--text-faint); font-weight:800; text-transform:uppercase;}
+
+  .totals-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;}
+  .total-box{background:var(--surface-2); border:1px solid var(--border-soft); border-radius:10px; padding:12px;}
+  .total-box.full{grid-column:1 / -1;}
+  .total-box .lbl{font-size:10px; letter-spacing:.08em; color:var(--text-faint); font-weight:700; text-transform:uppercase;}
+  .total-box .val{font-size:19px; font-weight:800; margin-top:4px;}
+  .total-box.unsprung .val{color:var(--unsprung-strong);}
+  .total-box.sprung .val{color:var(--sprung-strong);}
+
+  .big-split{display:flex; justify-content:space-between; align-items:flex-end; margin:6px 0 10px;}
+  .big-split .pct{font-size:30px; font-weight:800; line-height:1;}
+  .big-split .side{display:flex; flex-direction:column; gap:2px;}
+  .big-split .side .tag{font-size:10px; letter-spacing:.1em; font-weight:800; text-transform:uppercase;}
+  .big-split .sprung-side .tag,.big-split .sprung-side .pct{color:var(--sprung-strong);}
+  .big-split .unsprung-side .tag,.big-split .unsprung-side .pct{color:var(--unsprung-strong);}
+  .big-split .unsprung-side{text-align:right;}
+  .ratio-caption{font-size:11px; color:var(--text-faint); text-align:center; margin-top:2px;}
+  #riderNote{display:none; margin-top:8px; font-size:11px; color:var(--accent); text-align:center;}
+
+  .travel-scale{width:100%; height:auto; display:block; margin-top:4px;}
+  .travel-scale line{stroke:var(--bg); opacity:.35;}
+  .scale-label{font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Consolas,monospace; font-size:13px; font-weight:700; fill:var(--text);}
+
+  .bd-row{display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--border-soft);}
+  .bd-row:last-child{border-bottom:none;}
+  .bd-label{width:100px; flex-shrink:0; font-size:11px; color:var(--text-dim); font-weight:700;}
+  .bd-bar-track{flex:1; height:8px; background:var(--surface-2); border-radius:4px; overflow:hidden;}
+  .bd-bar{height:100%; background:var(--unsprung); border-radius:4px;}
+  .bd-val{width:98px; flex-shrink:0; text-align:right; font-size:11px; color:var(--text-faint); font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Consolas,monospace;}
+  #insightText{margin-top:10px; font-size:12px; color:var(--text-dim); line-height:1.5;}
+  #insightText strong{color:var(--text);}
+
+  .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:11px; color:var(--text-faint);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend .dot{width:8px; height:8px; border-radius:50%;}
+  .legend .dot.v{background:var(--good);}
+  .legend .dot.e{background:var(--text-faint);}
+
+  /* ---------------- Parts list ---------------- */
+  .category-block{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 16px 8px; margin-bottom:16px;}
+  .category-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+  .category-head h2{margin:0; font-size:14px; font-weight:800; letter-spacing:.03em;}
+  .add-part-btn{background:none; border:1px dashed var(--border); color:var(--text-faint); font-size:11px; font-weight:700; padding:6px 10px; border-radius:8px;}
+  .add-part-btn:hover{border-color:var(--accent); color:var(--accent);}
+  .cat-hint{font-size:11px; color:var(--text-faint); margin:-4px 0 10px;}
+
+  .part-row{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:9px 0; border-bottom:1px solid var(--border-soft);
+  }
+  .part-row:last-child{border-bottom:none;}
+  .sub-pill{
+    flex-shrink:0; font-size:9px; font-weight:800; letter-spacing:.06em; padding:3px 6px; border-radius:5px;
+    background:var(--surface-3); color:var(--text-faint);
+  }
+  .f-label{
+    flex:1 1 220px; min-width:140px; background:none; border:1px solid transparent; color:var(--text);
+    font-size:13px; padding:6px 8px; border-radius:7px;
+  }
+  .f-label:hover,.f-label:focus{background:var(--surface-2); border-color:var(--border);}
+  .f-weight{display:flex; align-items:center; gap:4px; flex-shrink:0;}
+  .f-g{
+    width:70px; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    font-size:13px; padding:6px 7px; border-radius:7px; text-align:right; font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Consolas,monospace;
+  }
+  .unit-g{font-size:11px; color:var(--text-faint);}
+  .f-cls{
+    flex-shrink:0; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    font-size:12px; padding:6px 8px; border-radius:7px; width:96px;
+  }
+  .f-split{display:flex; align-items:center; gap:5px; flex-shrink:0; width:132px;}
+  .f-splitpct{
+    width:46px; background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    font-size:12px; padding:6px 6px; border-radius:7px; text-align:right; font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Consolas,monospace;
+  }
+  .unit-pct{font-size:10px; color:var(--text-faint); white-space:nowrap;}
+  .tier-badge{
+    flex-shrink:0; font-size:9px; font-weight:800; letter-spacing:.05em; padding:4px 6px; border-radius:5px;
+    width:44px; text-align:center;
+  }
+  .tier-badge.tier-verified{background:rgba(95,191,122,.14); color:var(--good);}
+  .tier-badge.tier-estimated{background:var(--surface-3); color:var(--text-faint);}
+  .f-remove{
+    flex-shrink:0; background:none; border:none; color:var(--text-faint); font-size:14px; width:26px; height:26px;
+    border-radius:6px;
+  }
+  .f-remove:hover{background:var(--unsprung-soft); color:var(--unsprung);}
+
+  @media (max-width:640px){
+    .f-weight,.f-cls,.f-split,.tier-badge{order:3;}
+    .part-row{padding:12px 0;}
+    .f-label{flex-basis:100%; order:1;}
+    .sub-pill{order:0;}
+  }
+
+  /* ---------------- Methodology / footer ---------------- */
+  .methodology{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:4px 18px; margin:6px 20px 0;}
+  .methodology summary{cursor:pointer; padding:14px 0; font-size:13px; font-weight:800; letter-spacing:.02em; list-style:none;}
+  .methodology summary::-webkit-details-marker{display:none;}
+  .methodology summary:before{content:"+ "; color:var(--accent);}
+  .methodology[open] summary:before{content:"– ";}
+  .methodology-body{padding-bottom:18px; font-size:13px; color:var(--text-dim); line-height:1.65;}
+  .methodology-body p{margin:0 0 12px;}
+  .methodology-body strong{color:var(--text);}
+
+  footer{text-align:center; padding:36px 20px 10px; font-size:11px; color:var(--text-faint);}
+  footer a{color:var(--text-dim); text-decoration:none;}
+  footer a:hover{color:var(--accent);}
+</style>
+</head>
+<body data-theme="coil">
+
+<header class="topbar">
+  <a class="brand" href="https://www.postmillenniumrenaissance.com" target="_blank" rel="noopener">
+    <span class="brand-arrow">&larr;</span> POST MILLENNIUM RENAISSANCE
+  </a>
+  <div class="topbar-controls">
+    <div class="theme-switch" role="group" aria-label="Color theme">
+      <button class="theme-dot" data-theme="coil" title="Coil" aria-label="Coil theme"></button>
+      <button class="theme-dot" data-theme="rust" title="Rust Belt" aria-label="Rust Belt theme"></button>
+      <button class="theme-dot" data-theme="signal" title="Signal" aria-label="Signal theme"></button>
+    </div>
+    <div class="unit-switch" role="group" aria-label="Units">
+      <button data-unit="kg">KG</button>
+      <button data-unit="lb">LB</button>
+      <button data-unit="both">BOTH</button>
+    </div>
+  </div>
+</header>
+
+<div class="hero">
+  <h1>SPRUNG<span class="slash">//</span>UNSPRUNG</h1>
+  <p>A suspension mass calculator for mountain bikes. Swap a tire, change a casing, adjust the fork split — watch what actually moves the number.</p>
+</div>
+
+<nav class="preset-tabs" role="tablist" aria-label="Bike preset">
+  <button data-preset="xc">XC</button>
+  <button data-preset="trail">TRAIL</button>
+  <button data-preset="enduro" class="active">ENDURO</button>
+  <button data-preset="dh">DH</button>
+</nav>
+
+<div class="meta-bar">
+  <div class="meta-left">
+    <div class="meta-name" id="bikeName">—</div>
+    <div class="meta-sub" id="bikeMeta">—</div>
+  </div>
+  <div class="meta-right">
+    <label class="rider-toggle">
+      <input type="checkbox" id="riderToggle">
+      Include rider weight
+    </label>
+    <div id="riderInputWrap">
+      <input type="number" id="riderLbInput" value="175" min="0" step="1" aria-label="Rider weight in pounds">
+      <span class="unit-g">lb</span>
+    </div>
+    <button class="reset-btn" id="resetBtn" type="button">Reset to preset</button>
+  </div>
+</div>
+<p class="helper-note">Part weights are entered in grams — the unit component spec sheets actually use. The KG / LB / BOTH toggle above controls the totals and chart on the right.</p>
+
+<div class="wrap">
+<div class="layout">
+
+  <aside class="summary-panel">
+    <div class="card">
+      <h3>Totals</h3>
+      <div class="big-split">
+        <div class="side sprung-side">
+          <span class="tag">Sprung</span>
+          <span class="pct" id="sprungPctBig">—</span>
+        </div>
+        <div class="side unsprung-side">
+          <span class="tag">Unsprung</span>
+          <span class="pct" id="unsprungPctBig">—</span>
+        </div>
+      </div>
+      <svg class="travel-scale" viewBox="0 0 600 88" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sprung to unsprung weight split, shown as a bar">
+        <defs>
+          <clipPath id="scaleClip"><rect x="2" y="16" width="596" height="36" rx="18" ry="18"/></clipPath>
+        </defs>
+        <g clip-path="url(#scaleClip)">
+          <rect id="sprungFill" x="2" y="16" width="300" height="36" fill="var(--sprung)"></rect>
+          <rect id="unsprungFill" x="302" y="16" width="296" height="36" fill="var(--unsprung)"></rect>
+        </g>
+        <rect x="2" y="16" width="596" height="36" rx="18" ry="18" fill="none" stroke="var(--border)" stroke-width="2"></rect>
+        <g id="ticks"></g>
+        <line id="splitMarker" x1="300" y1="10" x2="300" y2="58" stroke="var(--text)" stroke-width="2"></line>
+        <text id="sprungLabel" x="10" y="76" class="scale-label">SPRUNG —</text>
+        <text id="unsprungLabel" x="590" y="76" text-anchor="end" class="scale-label">— UNSPRUNG</text>
+      </svg>
+      <p class="ratio-caption" id="ratioCaption">—</p>
+      <p id="riderNote">Rider weight included — this is bike + rider, not bike alone.</p>
+      <div class="totals-grid" style="margin-top:14px;">
+        <div class="total-box full">
+          <div class="lbl">Total weight</div>
+          <div class="val" id="totalWeight">—</div>
+        </div>
+        <div class="total-box sprung">
+          <div class="lbl">Sprung</div>
+          <div class="val" id="sprungWeight">—</div>
+        </div>
+        <div class="total-box unsprung">
+          <div class="lbl">Unsprung</div>
+          <div class="val" id="unsprungWeight">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>What's driving unsprung mass</h3>
+      <div id="breakdownList"></div>
+      <p id="insightText"></p>
+    </div>
+
+    <div class="card">
+      <h3>Confidence key</h3>
+      <div class="legend">
+        <span><span class="dot v"></span> Verified — manufacturer or retailer spec</span>
+        <span><span class="dot e"></span> Estimated — typical value, edit freely</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="parts-list" id="partsList"></main>
+
+</div>
+</div>
+
+<details class="methodology">
+  <summary>How this tool classifies weight</summary>
+  <div class="methodology-body">
+    <p><strong>Sprung mass</strong> is everything the spring holds up — the front triangle of the frame, the cockpit, the saddle, the crank side of the drivetrain. <strong>Unsprung mass</strong> is everything that moves with the wheel through the suspension stroke — both wheels and tires, the cassette, the rear derailleur, both brake calipers, and the lower leg of the fork.</p>
+    <p>Three parts don't belong cleanly to either side: the <strong>fork</strong> (its upper crown and stanchions are sprung, its lower legs and axle are unsprung), the <strong>shock</strong> (one eye bolts to the sprung front triangle, the other to the unsprung rear triangle), and the <strong>frame</strong> itself on a full-suspension bike (front triangle is sprung, rear triangle and linkage hardware are unsprung). Those three are set to <strong>Split</strong>, with an editable "% unsprung" — defaults are 38% for a fork's lower legs, 50% for a shock, and roughly 30&ndash;35% for a frame's rear triangle. None of that is published anywhere for most parts; treat the defaults as a reasoned starting point, not a spec, and change them if you know better for your specific parts.</p>
+    <p>Rows marked <strong>VERIFIED</strong> come from a manufacturer or retailer-listed weight found for this build. Rows marked <strong>EST.</strong> are typical figures for that class of part — reasonable, but not measured. Every number here is editable, including the classification itself, so you can correct anything that doesn't match your actual bike.</p>
+    <p>Rider weight is excluded by default, because this is about how the <strong>bike's own mass</strong> is split — that's what changes when you swap a tire. Turning rider weight on adds it 100% to the sprung side, which is useful for seeing how quickly a rider dilutes any single component decision.</p>
+  </div>
+</details>
+
+<footer>
+  Built by <a href="https://www.postmillenniumrenaissance.com" target="_blank" rel="noopener">Post Millennium Renaissance</a> · Weights are modeled estimates for comparison, not a substitute for weighing your own bike.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     DATA MODEL
+     ============================================================ */
+  var CATEGORIES = ["Frame","Fork","Shock","Wheels & Tires","Drivetrain","Brakes","Cockpit","Contact Points","Misc"];
+
+  var _uid = 0;
+  function P(category, sub, label, g, cls, split, tier){
+    _uid += 1;
+    return { id:"p"+_uid, category:category, sub:sub||null, label:label, g:g, cls:cls, split:(split===undefined?null:split), tier:tier };
+  }
+
+  var PRESETS = {
+
+    xc: {
+      name: "XC Full-Suspension — Representative Build",
+      meta: "~120mm travel · carbon flex-stay platform · draft preset, built from typical race-tier component weights",
+      parts: [
+        P("Frame",null,"Frame — XC full-suspension, carbon, flex-stay single pivot (Scott Spark RC–style)",1650,"split",20,"estimated"),
+        P("Fork",null,"Fork — 120mm XC (Fox 34 SC–style)",1650,"split",38,"estimated"),
+        P("Shock",null,"Shock — XC air shock",220,"split",50,"estimated"),
+        P("Wheels & Tires","Front","Front Wheel — carbon/alloy XC rim + hub",650,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Tire — XC casing 29×2.4 (Rekon Race–style)",650,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Sealant + Valve (tubeless)",35,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Rotor — 160mm",110,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Wheel — carbon/alloy XC rim + hub",700,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Tire — XC casing 29×2.4",680,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Sealant + Valve (tubeless)",35,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Rotor — 160mm",110,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Cassette — 10-52T, lightweight tier",350,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Rear Derailleur — XC/wireless tier",370,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Crankset + Chainring — carbon",480,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Chain",240,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Shifter / Controller",50,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Bottom Bracket",65,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Lever + Hose",110,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Caliper",75,"unsprung",null,"estimated"),
+        P("Brakes","Rear","Rear Lever + Hose",125,"sprung",null,"estimated"),
+        P("Brakes","Rear","Rear Caliper",75,"unsprung",null,"estimated"),
+        P("Cockpit",null,"Handlebar — carbon XC flat bar",180,"sprung",null,"estimated"),
+        P("Cockpit",null,"Stem — alloy XC",120,"sprung",null,"estimated"),
+        P("Cockpit",null,"Grips — lightweight lock-on",60,"sprung",null,"estimated"),
+        P("Cockpit",null,"Headset",80,"sprung",null,"estimated"),
+        P("Contact Points",null,"Saddle — carbon-rail XC race",180,"sprung",null,"estimated"),
+        P("Contact Points",null,"Seatpost — rigid carbon",180,"sprung",null,"estimated"),
+        P("Misc",null,"Cables, Housing & Small Hardware",150,"sprung",null,"estimated")
+      ]
+    },
+
+    trail: {
+      name: "Trail — Representative Build",
+      meta: "~150mm travel · aluminum dual-link platform · draft preset, built from typical mid-tier component weights",
+      parts: [
+        P("Frame",null,"Frame — Trail, aluminum, dual-link (~150mm)",3300,"split",30,"estimated"),
+        P("Fork",null,"Fork — 150-160mm Trail (Pike/36–style)",2000,"split",38,"estimated"),
+        P("Shock",null,"Shock — Trail air shock",280,"split",50,"estimated"),
+        P("Wheels & Tires","Front","Front Wheel — alloy trail rim + hub",950,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Tire — EXO+ 29×2.5 (Assegai–style)",1100,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Sealant + Valve (tubeless)",35,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Rotor — 180mm",160,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Wheel — alloy trail rim + hub",1050,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Tire — EXO+ 29×2.4 (DHR II–style)",1050,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Sealant + Valve (tubeless)",35,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Rotor — 180mm",160,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Cassette — 10-52T, mid tier",450,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Rear Derailleur — mid-tier Transmission",390,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Crankset + Chainring",750,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Chain",260,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Shifter",130,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Bottom Bracket",85,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Lever + Hose",150,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Caliper",110,"unsprung",null,"estimated"),
+        P("Brakes","Rear","Rear Lever + Hose",170,"sprung",null,"estimated"),
+        P("Brakes","Rear","Rear Caliper",110,"unsprung",null,"estimated"),
+        P("Cockpit",null,"Handlebar — alloy, 780-800mm",300,"sprung",null,"estimated"),
+        P("Cockpit",null,"Stem",130,"sprung",null,"estimated"),
+        P("Cockpit",null,"Grips",100,"sprung",null,"estimated"),
+        P("Cockpit",null,"Headset",110,"sprung",null,"estimated"),
+        P("Contact Points",null,"Saddle",230,"sprung",null,"estimated"),
+        P("Contact Points",null,"Dropper Seatpost",550,"sprung",null,"estimated"),
+        P("Misc",null,"Cables, Housing & Small Hardware",180,"sprung",null,"estimated")
+      ]
+    },
+
+    enduro: {
+      name: "Propain Tyee AL — Custom Build (Size M)",
+      meta: "Real build, size M · targets Jon's ~15.5 kg / 34.2 lb measured total · PRO10 dual-link, 160mm rear / Psylo Gold RC front",
+      parts: [
+        P("Frame",null,"Frame — Propain Tyee AL, Size M, PRO10 dual-link (w/o shock)",3400,"split",32,"verified"),
+        P("Fork",null,"Fork — RockShox Psylo Gold RC, 160mm, 29″",2300,"split",38,"verified"),
+        P("Shock",null,"Shock — RockShox Deluxe Select",330,"split",50,"verified"),
+        P("Wheels & Tires","Front","Front Wheel — DT Swiss E1900 Spline",1028,"unsprung",null,"verified"),
+        P("Wheels & Tires","Front","Front Tire — Maxxis Assegai 29×2.5 EXO+",1100,"unsprung",null,"verified"),
+        P("Wheels & Tires","Front","Front Tube",185,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Rotor — 200mm",180,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Wheel — DT Swiss E1900 Spline",1142,"unsprung",null,"verified"),
+        P("Wheels & Tires","Rear","Rear Tire — Maxxis DHR II 29×2.4 EXO+",1010,"unsprung",null,"verified"),
+        P("Wheels & Tires","Rear","Rear Tube",185,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Rotor — 180mm",150,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Cassette — SRAM Eagle 70 Transmission, 10-52T",565,"unsprung",null,"verified"),
+        P("Drivetrain",null,"Rear Derailleur — SRAM Eagle 70 Transmission",430,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Crankset + Standard Chainring — Eagle 70",850,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Chain — Eagle 70 Flattop",300,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Shifter — Eagle 70 Trigger",145,"sprung",null,"verified"),
+        P("Drivetrain",null,"Bottom Bracket — DUB",90,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Lever + Hose — SRAM DB8",165,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Caliper — SRAM DB8",140,"unsprung",null,"estimated"),
+        P("Brakes","Rear","Rear Lever + Hose — SRAM DB8",187,"sprung",null,"estimated"),
+        P("Brakes","Rear","Rear Caliper — SRAM DB8",140,"unsprung",null,"estimated"),
+        P("Cockpit",null,"Handlebar — OneUp Alloy, 35mm",337,"sprung",null,"verified"),
+        P("Cockpit",null,"Stem — Sixpack Vertic 40",130,"sprung",null,"estimated"),
+        P("Cockpit",null,"Grips — Sixpack Millenium",110,"sprung",null,"estimated"),
+        P("Cockpit",null,"Headset — Cane Creek 40",120,"sprung",null,"estimated"),
+        P("Contact Points",null,"Saddle — Ergon SM10 Enduro NEO",255,"sprung",null,"verified"),
+        P("Contact Points",null,"Seatpost — Aluminum, 350mm",300,"sprung",null,"estimated"),
+        P("Misc",null,"Cables, Housing & Small Hardware",200,"sprung",null,"estimated")
+      ]
+    },
+
+    dh: {
+      name: "DH — Representative Build",
+      meta: "~200mm travel · dual-crown, coil-sprung platform · draft preset, built from typical gravity-tier component weights",
+      parts: [
+        P("Frame",null,"Frame — DH, dual-link, 200mm (high-pivot-class hardware)",3800,"split",35,"estimated"),
+        P("Fork",null,"Fork — dual-crown DH, 200mm (BoXXer–style)",2750,"split",36,"estimated"),
+        P("Shock",null,"Shock — coil, DH (RockShox Super Deluxe Coil Ultimate DH–style, incl. spring)",1027,"split",50,"verified"),
+        P("Wheels & Tires","Front","Front Wheel — burly DH rim + hub",1050,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Tire — DH casing 29×2.5 (Assegai DH–style)",1350,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Insert + Sealant",60,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Front","Front Rotor — 220mm",210,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Wheel — burly DH rim + hub",1150,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Tire — DH casing 29×2.4 (DHR II DH–style)",1300,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Insert + Sealant",60,"unsprung",null,"estimated"),
+        P("Wheels & Tires","Rear","Rear Rotor — 200mm",190,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Cassette — 10-52T, DH duty",450,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Rear Derailleur — armored Full Mount",420,"unsprung",null,"estimated"),
+        P("Drivetrain",null,"Crankset + Chainring + Bashguard",900,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Chain",280,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Shifter",140,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Bottom Bracket",90,"sprung",null,"estimated"),
+        P("Drivetrain",null,"Upper Chainguide",120,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Lever + Hose (4-piston)",220,"sprung",null,"estimated"),
+        P("Brakes","Front","Front Caliper (4-piston)",160,"unsprung",null,"estimated"),
+        P("Brakes","Rear","Rear Lever + Hose (4-piston)",240,"sprung",null,"estimated"),
+        P("Brakes","Rear","Rear Caliper (4-piston)",160,"unsprung",null,"estimated"),
+        P("Cockpit",null,"Handlebar — alloy DH, 800mm",350,"sprung",null,"estimated"),
+        P("Cockpit",null,"Stem — direct mount",140,"sprung",null,"estimated"),
+        P("Cockpit",null,"Grips — DH",120,"sprung",null,"estimated"),
+        P("Cockpit",null,"Headset",120,"sprung",null,"estimated"),
+        P("Contact Points",null,"Saddle — minimal DH",200,"sprung",null,"estimated"),
+        P("Contact Points",null,"Seatpost — rigid alloy, short",250,"sprung",null,"estimated"),
+        P("Misc",null,"Cables, Housing & Small Hardware",200,"sprung",null,"estimated")
+      ]
+    }
+  };
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  var state = {
+    theme:"coil",
+    unit:"both",
+    presetKey:"enduro",
+    bike:null,
+    includeRider:false,
+    riderG: 175/0.00220462
+  };
+
+  /* ============================================================
+     HELPERS
+     ============================================================ */
+  function escapeHtml(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  function fmtWeight(g, mode){
+    var kg = g/1000;
+    var lb = g*0.00220462;
+    if(mode==="kg") return kg.toFixed(2)+" kg";
+    if(mode==="lb") return lb.toFixed(1)+" lb";
+    return kg.toFixed(2)+" kg / "+lb.toFixed(1)+" lb";
+  }
+  function findPart(id){
+    for(var i=0;i<state.bike.parts.length;i++){ if(state.bike.parts[i].id===id) return state.bike.parts[i]; }
+    return null;
+  }
+  function clonePreset(preset){
+    return { name:preset.name, meta:preset.meta, parts: preset.parts.map(function(p){ return {
+      id:p.id, category:p.category, sub:p.sub, label:p.label, g:p.g, cls:p.cls, split:p.split, tier:p.tier
+    };}) };
+  }
+
+  /* ============================================================
+     CALCULATIONS
+     ============================================================ */
+  function calcTotals(parts){
+    var totalG=0, unsprungG=0, sprungG=0;
+    parts.forEach(function(p){
+      totalG += p.g;
+      if(p.cls==="unsprung"){ unsprungG += p.g; }
+      else if(p.cls==="sprung"){ sprungG += p.g; }
+      else if(p.cls==="split"){
+        var frac = (p.split===null||p.split===undefined?0:p.split)/100;
+        unsprungG += p.g*frac;
+        sprungG += p.g*(1-frac);
+      }
+    });
+    if(state.includeRider){
+      totalG += state.riderG;
+      sprungG += state.riderG;
+    }
+    var sprungPct = totalG ? (sprungG/totalG*100) : 0;
+    var unsprungPct = totalG ? (unsprungG/totalG*100) : 0;
+    return { totalG:totalG, sprungG:sprungG, unsprungG:unsprungG, sprungPct:sprungPct, unsprungPct:unsprungPct };
+  }
+
+  function categoryUnsprungBreakdown(parts){
+    var map = {};
+    parts.forEach(function(p){
+      var u=0;
+      if(p.cls==="unsprung") u=p.g;
+      else if(p.cls==="split") u = p.g*((p.split===null||p.split===undefined?0:p.split)/100);
+      if(u>0){ map[p.category] = (map[p.category]||0)+u; }
+    });
+    var arr = Object.keys(map).map(function(k){ return [k, map[k]]; });
+    arr.sort(function(a,b){ return b[1]-a[1]; });
+    return arr;
+  }
+
+  /* ============================================================
+     RENDER — parts list
+     ============================================================ */
+  function buildRow(p){
+    var row = document.createElement("div");
+    row.className = "part-row";
+    row.dataset.id = p.id;
+    var subPill = p.sub ? '<span class="sub-pill">'+escapeHtml(p.sub.toUpperCase())+'</span>' : '';
+    var tierLabel = p.tier==="verified" ? "VERIFIED" : "EST.";
+    var tierTitle = p.tier==="verified"
+      ? "Verified — sourced from a manufacturer or retailer spec"
+      : "Estimated — typical value for this class of part; edit as needed";
+    row.innerHTML =
+      subPill +
+      '<input type="text" class="f-label" value="'+escapeHtml(p.label)+'" aria-label="Part name">' +
+      '<div class="f-weight"><input type="number" class="f-g" min="0" step="1" value="'+p.g+'" aria-label="Weight in grams"><span class="unit-g">g</span></div>' +
+      '<select class="f-cls" aria-label="Classification">' +
+        '<option value="sprung"'+(p.cls==="sprung"?" selected":"")+'>Sprung</option>' +
+        '<option value="unsprung"'+(p.cls==="unsprung"?" selected":"")+'>Unsprung</option>' +
+        '<option value="split"'+(p.cls==="split"?" selected":"")+'>Split</option>' +
+      '</select>' +
+      '<div class="f-split" style="visibility:'+(p.cls==="split"?"visible":"hidden")+'"><input type="number" class="f-splitpct" min="0" max="100" step="1" value="'+(p.split===null?50:p.split)+'" aria-label="Percent unsprung"><span class="unit-pct">% unsprung</span></div>' +
+      '<span class="tier-badge tier-'+p.tier+'" title="'+tierTitle+'">'+tierLabel+'</span>' +
+      '<button type="button" class="f-remove" aria-label="Remove part">&#10005;</button>';
+    return row;
+  }
+
+  function renderPartsList(){
+    var container = document.getElementById("partsList");
+    container.innerHTML = "";
+    CATEGORIES.forEach(function(cat){
+      var items = state.bike.parts.filter(function(p){ return p.category===cat; });
+      if(!items.length) return;
+      var section = document.createElement("section");
+      section.className = "category-block";
+      var hint = "";
+      if(cat==="Fork" || cat==="Shock"){ hint = '<div class="cat-hint">Set to Split — part of this component is sprung, part moves with the wheel.</div>'; }
+      if(cat==="Frame"){ hint = '<div class="cat-hint">Set to Split — the front triangle is sprung, the rear triangle is not.</div>'; }
+      if(cat==="Wheels & Tires"){ hint = '<div class="cat-hint">Try it here: edit a tire\'s weight to swap casings (e.g. EXO+ &rarr; DoubleDown) and watch the ratio move.</div>'; }
+      var head = document.createElement("div");
+      head.className = "category-head";
+      head.innerHTML = "<h2>"+escapeHtml(cat)+"</h2>"+'<button type="button" class="add-part-btn" data-cat="'+escapeHtml(cat)+'">+ Add part</button>';
+      section.appendChild(head);
+      if(hint){ var hintEl=document.createElement("div"); hintEl.innerHTML=hint; section.appendChild(hintEl.firstChild); }
+      var rowsEl = document.createElement("div");
+      rowsEl.className = "part-rows";
+      rowsEl.dataset.catRows = cat;
+      items.forEach(function(p){ rowsEl.appendChild(buildRow(p)); });
+      section.appendChild(rowsEl);
+      container.appendChild(section);
+    });
+  }
+
+  /* ============================================================
+     RENDER — summary, scale, breakdown
+     ============================================================ */
+  function buildTicks(){
+    var g = document.getElementById("ticks");
+    var html = "";
+    for(var i=1;i<10;i++){
+      var x = 2 + (596*i/10);
+      html += '<line x1="'+x+'" y1="16" x2="'+x+'" y2="52"></line>';
+    }
+    g.innerHTML = html;
+  }
+
+  function renderScale(t){
+    var trackW = 596, trackX = 2;
+    var sprungW = trackW * (t.sprungPct/100);
+    document.getElementById("sprungFill").setAttribute("width", Math.max(0,sprungW));
+    document.getElementById("unsprungFill").setAttribute("x", trackX+sprungW);
+    document.getElementById("unsprungFill").setAttribute("width", Math.max(0,trackW-sprungW));
+    var markerX = trackX+sprungW;
+    document.getElementById("splitMarker").setAttribute("x1", markerX);
+    document.getElementById("splitMarker").setAttribute("x2", markerX);
+    document.getElementById("sprungLabel").textContent = "SPRUNG "+t.sprungPct.toFixed(1)+"%";
+    document.getElementById("unsprungLabel").textContent = t.unsprungPct.toFixed(1)+"% UNSPRUNG";
+  }
+
+  function renderSummary(t){
+    document.getElementById("totalWeight").textContent = fmtWeight(t.totalG, state.unit);
+    document.getElementById("sprungWeight").textContent = fmtWeight(t.sprungG, state.unit);
+    document.getElementById("unsprungWeight").textContent = fmtWeight(t.unsprungG, state.unit);
+    document.getElementById("sprungPctBig").textContent = t.sprungPct.toFixed(1)+"%";
+    document.getElementById("unsprungPctBig").textContent = t.unsprungPct.toFixed(1)+"%";
+    var ratio = t.sprungG>0 ? (t.unsprungG/t.sprungG) : 0;
+    document.getElementById("ratioCaption").textContent = "\u2248 "+ratio.toFixed(2)+" : 1  (unsprung : sprung)";
+    document.getElementById("riderNote").style.display = state.includeRider ? "block":"none";
+  }
+
+  function renderBreakdown(parts, t){
+    var wrap = document.getElementById("breakdownList");
+    var data = categoryUnsprungBreakdown(parts);
+    var max = data.length ? data[0][1] : 1;
+    var html = data.map(function(entry){
+      var cat = entry[0], g = entry[1];
+      var pct = t.unsprungG ? (g/t.unsprungG*100) : 0;
+      var barPct = max ? (g/max*100) : 0;
+      return '<div class="bd-row"><div class="bd-label">'+escapeHtml(cat)+'</div><div class="bd-bar-track"><div class="bd-bar" style="width:'+barPct+'%"></div></div><div class="bd-val">'+Math.round(g)+' g &middot; '+pct.toFixed(0)+'%</div></div>';
+    }).join("");
+    wrap.innerHTML = html;
+    var insight = document.getElementById("insightText");
+    if(data.length){
+      var topCat = data[0][0], topG = data[0][1];
+      var topPct = t.unsprungG ? (topG/t.unsprungG*100) : 0;
+      insight.innerHTML = "<strong>"+escapeHtml(topCat)+"</strong> is the single biggest contributor to unsprung mass on this build \u2014 about "+topPct.toFixed(0)+"% of it.";
+    } else {
+      insight.textContent = "";
+    }
+  }
+
+  function recalcAndRender(){
+    var t = calcTotals(state.bike.parts);
+    renderSummary(t);
+    renderScale(t);
+    renderBreakdown(state.bike.parts, t);
+  }
+
+  /* ============================================================
+     EVENTS
+     ============================================================ */
+  function bindPartEvents(){
+    var container = document.getElementById("partsList");
+    container.addEventListener("input", function(e){
+      var row = e.target.closest(".part-row");
+      if(!row) return;
+      var part = findPart(row.dataset.id);
+      if(!part) return;
+      if(e.target.classList.contains("f-label")){ part.label = e.target.value; }
+      else if(e.target.classList.contains("f-g")){ part.g = Math.max(0, parseFloat(e.target.value)||0); }
+      else if(e.target.classList.contains("f-splitpct")){ part.split = Math.min(100, Math.max(0, parseFloat(e.target.value)||0)); }
+      else { return; }
+      recalcAndRender();
+    });
+    container.addEventListener("change", function(e){
+      var row = e.target.closest(".part-row");
+      if(!row) return;
+      var part = findPart(row.dataset.id);
+      if(!part) return;
+      if(e.target.classList.contains("f-cls")){
+        part.cls = e.target.value;
+        if(part.cls==="split" && (part.split===null || part.split===undefined)){ part.split = 50; }
+        var splitWrap = row.querySelector(".f-split");
+        splitWrap.style.visibility = part.cls==="split" ? "visible" : "hidden";
+        recalcAndRender();
+      }
+    });
+    container.addEventListener("click", function(e){
+      if(e.target.classList.contains("f-remove")){
+        var row = e.target.closest(".part-row");
+        var id = row.dataset.id;
+        state.bike.parts = state.bike.parts.filter(function(p){ return p.id!==id; });
+        renderPartsList();
+        recalcAndRender();
+        return;
+      }
+      if(e.target.classList.contains("add-part-btn")){
+        var cat = e.target.dataset.cat;
+        _uid += 1;
+        var newPart = { id:"u"+_uid, category:cat, sub:null, label:"New part", g:0, cls:"sprung", split:null, tier:"estimated" };
+        state.bike.parts.push(newPart);
+        renderPartsList();
+        recalcAndRender();
+      }
+    });
+  }
+
+  function setTheme(t){
+    state.theme = t;
+    document.body.dataset.theme = t;
+    document.querySelectorAll(".theme-dot").forEach(function(b){ b.classList.toggle("active", b.dataset.theme===t); });
+  }
+  function setUnit(u){
+    state.unit = u;
+    document.querySelectorAll(".unit-switch button").forEach(function(b){ b.classList.toggle("active", b.dataset.unit===u); });
+    recalcAndRender();
+  }
+  function loadPreset(key){
+    state.presetKey = key;
+    state.bike = clonePreset(PRESETS[key]);
+    document.querySelectorAll(".preset-tabs button").forEach(function(b){ b.classList.toggle("active", b.dataset.preset===key); });
+    document.getElementById("bikeName").textContent = state.bike.name;
+    document.getElementById("bikeMeta").textContent = state.bike.meta;
+    renderPartsList();
+    recalcAndRender();
+  }
+  function resetPreset(){ loadPreset(state.presetKey); }
+
+  function bindTopControls(){
+    document.querySelectorAll(".theme-dot").forEach(function(b){
+      b.addEventListener("click", function(){ setTheme(b.dataset.theme); });
+    });
+    document.querySelectorAll(".unit-switch button").forEach(function(b){
+      b.addEventListener("click", function(){ setUnit(b.dataset.unit); });
+    });
+    document.querySelectorAll(".preset-tabs button").forEach(function(b){
+      b.addEventListener("click", function(){ loadPreset(b.dataset.preset); });
+    });
+    document.getElementById("resetBtn").addEventListener("click", resetPreset);
+    document.getElementById("riderToggle").addEventListener("change", function(e){
+      state.includeRider = e.target.checked;
+      document.getElementById("riderInputWrap").style.display = e.target.checked ? "flex" : "none";
+      recalcAndRender();
+    });
+    document.getElementById("riderLbInput").addEventListener("input", function(e){
+      var lb = parseFloat(e.target.value)||0;
+      state.riderG = lb/0.00220462;
+      recalcAndRender();
+    });
+  }
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  function init(){
+    buildTicks();
+    bindPartEvents();
+    bindTopControls();
+    setTheme("coil");
+    setUnit("both");
+    loadPreset("enduro");
+  }
+
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+})();
+</script>
+</body>
+</html>
