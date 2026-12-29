@@ -96,3 +96,9 @@ The optional 3D reference model in the "View a real 3D bike model" button is [Sa
 ---
 
 Built by [Post Millennium Renaissance](https://www.postmillenniumrenaissance.com). Weights throughout are modeled estimates for comparison, not a substitute for weighing your own bike.
+
+## License
+
+© 2026 Post Millennium Renaissance. All rights reserved. Patent documents and third-party images are not covered.
+
+Code, data, studies and images by others stay with their owners, under their own licenses. See [LICENSE](LICENSE).
